@@ -23,6 +23,8 @@ import autoTable from 'jspdf-autotable';
 
 export default function ViewEntries() {
   const [entries, setEntries] = useState([]);
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [filters, setFilters] = useState({
     origin: '',
     destination: '',
@@ -32,6 +34,8 @@ export default function ViewEntries() {
     dateTo: ''
   });
   const token = localStorage.getItem('token');
+  const currentUser = JSON.parse(localStorage.getItem('user') || 'null');
+  const canEditEntries = ['admin', 'transport'].includes(String(currentUser?.role || '').toLowerCase());
 
   const printRef = useRef();
 
@@ -73,6 +77,8 @@ export default function ViewEntries() {
       return dateMatch && otherFilters;
     });
   }, [entries, filters]);
+
+  const paginatedEntries = filteredEntries.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
 
   const options = useMemo(() => ({
     origin: [...new Set(entries.map(e => e.origin))],
@@ -242,7 +248,7 @@ export default function ViewEntries() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {filteredEntries.map(entry => (
+              {paginatedEntries.map(entry => (
                 <TableRow hover key={entry.id}>
                   <TableCell>{entry.lrNo}</TableCell>
                   <TableCell>{entry.vehicleNo}</TableCell>
@@ -253,9 +259,7 @@ export default function ViewEntries() {
                   <TableCell>{entry.creator ? `${entry.creator.id} - ${entry.creator.username}` : '—'}</TableCell>
                   <TableCell>{entry.updater ? `${entry.updater.id} - ${entry.updater.username}` : '—'}</TableCell>
                   <TableCell>
-                    <Button component={Link} to={`/update/${entry.id}`} variant="outlined" size="small">
-                      Edit
-                    </Button>
+                    {canEditEntries && <Button component={Link} to={`/update/${entry.id}`} variant="outlined" size="small">Edit</Button>}
                   </TableCell>
                 </TableRow>
               ))}
@@ -299,11 +303,12 @@ export default function ViewEntries() {
         <TablePagination
           component="div"
           count={filteredEntries.length}
-          page={0}
-          rowsPerPage={10}
-          onPageChange={() => {}}
-          onRowsPerPageChange={() => {}}
+          page={page}
+          rowsPerPage={rowsPerPage}
+          onPageChange={(_, nextPage) => setPage(nextPage)}
+          onRowsPerPageChange={(event) => { setRowsPerPage(parseInt(event.target.value, 10)); setPage(0); }}
           rowsPerPageOptions={[5, 10, 25, 50]}
+          labelRowsPerPage="Rows per page"
         />
       </Box>
     </>

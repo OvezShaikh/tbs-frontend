@@ -3,7 +3,7 @@ import axios from 'axios';
 import Navbar from '../components/Navbar';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
-const moneyFields = ['lorryHire', 'advance', 'freight', 'lrCharges', 'invoiceAmount'];
+const moneyFields = ['freight', 'lrCharges'];
 
 export default function BillingRegister() {
   const [rows, setRows] = useState([]);
@@ -81,7 +81,10 @@ export default function BillingRegister() {
                       <td className="px-3 py-3">{row.vehicleNo || '—'}<div className="text-xs text-slate-500">{row.vehicleType || ''}</div></td>
                       <td className="px-3 py-3">{row.origin || '—'} → {row.destination || '—'}</td>
                       <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-xs ${canEdit ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800'}`}>{row.approvalStatus || row.approvalByCMD || 'Pending'}</span></td>
+                      <td className="px-2 py-3 text-right tabular-nums">{Number(row.lorryHire || 0).toLocaleString('en-IN')}</td>
+                      <td className="px-2 py-3 text-right tabular-nums">{Number(row.advance || 0).toLocaleString('en-IN')}</td>
                       {moneyFields.map((field) => <td key={field} className="px-2 py-3"><input aria-label={field} disabled={!canEdit} type="number" min="0" step="0.01" value={row[field] ?? ''} onChange={(e) => change(row.id, field, e.target.value)} className="w-28 rounded border border-slate-200 px-2 py-1 disabled:bg-slate-100" /></td>)}
+                      <td className="px-2 py-3 text-right font-semibold tabular-nums">{(Number(row.freight || 0) + Number(row.lrCharges || 0)).toLocaleString('en-IN')}</td>
                       <td className="px-2 py-3"><input aria-label="Bill number" disabled={!canEdit} value={row.billNo || ''} onChange={(e) => change(row.id, 'billNo', e.target.value)} className="w-28 rounded border border-slate-200 px-2 py-1 disabled:bg-slate-100" /></td>
                       <td className="px-2 py-3"><input aria-label="POD" disabled={!canEdit} value={row.pod || ''} onChange={(e) => change(row.id, 'pod', e.target.value)} className="w-24 rounded border border-slate-200 px-2 py-1 disabled:bg-slate-100" /></td>
                       <td className="px-2 py-3"><select aria-label="Payment status" disabled={!canEdit} value={row.paymentStatus || 'Pending'} onChange={(e) => change(row.id, 'paymentStatus', e.target.value)} className="rounded border border-slate-200 px-2 py-1 disabled:bg-slate-100"><option>Pending</option><option>Partially Paid</option><option>Paid</option></select></td>
