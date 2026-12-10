@@ -28,6 +28,8 @@ function App() {
         <Route path="/view" element={<ProtectedRoute><ViewEntries /></ProtectedRoute>} />
         <Route path="/update/:id" element={<ProtectedRoute><UpdateEntry /></ProtectedRoute>} />
         <Route path="/rate-manager" element={<ProtectedRoute><RateManager /></ProtectedRoute>} />
+        <Route path="/billing" element={<ProtectedRoute><BillingRegister /></ProtectedRoute>} />
+        <Route path="/transport-approvals" element={<ProtectedRoute><TransportApprovals /></ProtectedRoute>} />
         <Route path="*" element={<h1 className="text-center text-2xl font-bold mt-20">404 - Page Not Found</h1>} />
       </Routes>
     </BrowserRouter>
