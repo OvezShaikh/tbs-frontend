@@ -8,6 +8,8 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import UpdateEntry from './pages/UpdateEntry';
 import VehicleBulkUpload from './pages/VehicleBulkUpload';
 import RateManager from './pages/RateManager';
+import BillingRegister from './pages/BillingRegister';
+import TransportApprovals from './pages/TransportApprovals';
 
 function App() {
   return (
