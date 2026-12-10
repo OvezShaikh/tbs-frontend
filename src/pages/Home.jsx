@@ -200,6 +200,25 @@ export default function Home() {
             </button>
           </div>
         </div>
+
+        <section className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
+          {(role === "admin" || role === "transport") && (
+            <div className="rounded-xl border border-blue-200 bg-white p-5 shadow-sm">
+              <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Transport team</p>
+              <h3 className="mt-1 text-lg font-semibold text-slate-900">CMD Approval Queue</h3>
+              <p className="mt-1 text-sm text-slate-600">Review and record CMD approval. Billing stays locked until approval.</p>
+              <button onClick={() => navigate("/transport-approvals")} className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Open approvals</button>
+            </div>
+          )}
+          {(role === "admin" || role === "billing") && (
+            <div className="rounded-xl border border-indigo-200 bg-white p-5 shadow-sm">
+              <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Billing team</p>
+              <h3 className="mt-1 text-lg font-semibold text-slate-900">Billing Register</h3>
+              <p className="mt-1 text-sm text-slate-600">Prepare freight, charges, bill details and payment status for approved entries.</p>
+              <button onClick={() => navigate("/billing")} className="mt-4 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Open billing</button>
+            </div>
+          )}
+        </section>
       </main>
     </div>
   );
