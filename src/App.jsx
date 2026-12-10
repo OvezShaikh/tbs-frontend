@@ -13,6 +13,7 @@ import TransportApprovals from './pages/TransportApprovals';
 import TransportSetup from './pages/TransportSetup';
 import PithampurRegister from './pages/PithampurRegister';
 import WarehouseExpenses from './pages/WarehouseExpenses';
+import Reports from './pages/Reports';
 
 function App() {
   return <BrowserRouter><Routes>
@@ -29,6 +30,7 @@ function App() {
     <Route path="/transport-setup" element={<ProtectedRoute><TransportSetup /></ProtectedRoute>} />
     <Route path="/pithampur" element={<ProtectedRoute><PithampurRegister /></ProtectedRoute>} />
     <Route path="/warehouse-expenses" element={<ProtectedRoute><WarehouseExpenses /></ProtectedRoute>} />
+    <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
     <Route path="*" element={<h1 className="mt-20 text-center text-2xl font-bold">404 - Page Not Found</h1>} />
   </Routes></BrowserRouter>;
 }
