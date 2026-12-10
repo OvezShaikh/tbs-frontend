@@ -22,7 +22,7 @@ export default function Navbar() {
       <div className="flex items-center gap-6">
         <Link to="/home" className="font-bold text-lg text-white">
           <img
-            src="/starrllogo.png"
+            src="/unostarlogo.png"
             alt="Logo"
             className="h-8 w-38 inline-block mr-2"
           />
