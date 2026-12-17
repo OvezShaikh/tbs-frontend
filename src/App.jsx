@@ -14,6 +14,11 @@ import TransportSetup from './pages/TransportSetup';
 import PithampurRegister from './pages/PithampurRegister';
 import WarehouseExpenses from './pages/WarehouseExpenses';
 import Reports from './pages/Reports';
+import Ledger from './pages/Ledger';
+import History from './pages/History';
+import ImportExport from './pages/ImportExport';
+import Tracking from './pages/Tracking';
+import Accounts from './pages/Accounts';
 
 function App() {
   return <BrowserRouter><Routes>
@@ -31,6 +36,11 @@ function App() {
     <Route path="/pithampur" element={<ProtectedRoute><PithampurRegister /></ProtectedRoute>} />
     <Route path="/warehouse-expenses" element={<ProtectedRoute><WarehouseExpenses /></ProtectedRoute>} />
     <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
+    <Route path="/ledger" element={<ProtectedRoute><Ledger /></ProtectedRoute>} />
+    <Route path="/history" element={<ProtectedRoute><History /></ProtectedRoute>} />
+    <Route path="/import-export" element={<ProtectedRoute><ImportExport /></ProtectedRoute>} />
+    <Route path="/tracking" element={<ProtectedRoute><Tracking /></ProtectedRoute>} />
+    <Route path="/accounts" element={<ProtectedRoute><Accounts /></ProtectedRoute>} />
     <Route path="*" element={<h1 className="mt-20 text-center text-2xl font-bold">404 - Page Not Found</h1>} />
   </Routes></BrowserRouter>;
 }

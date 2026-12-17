@@ -146,6 +146,7 @@ export default function UpdateEntry() {
               ['marginPercent', 'M%'],
               ['pod', 'POD'],
               ['billNo', 'Bill No'],
+              ['ewayBillNo', 'E-way Bill No'],
               ['remarks', 'Remarks']
             ].map(([key, label, type = 'text']) => (
               <div key={key} className="flex flex-col">
@@ -154,30 +155,15 @@ export default function UpdateEntry() {
                   id={key}
                   type={type}
                   name={key}
-                  value={formData[key]}
+                  value={formData[key] ?? ''}
+                  readOnly={['balance', 'margin', 'marginPercent'].includes(key)}
                   onChange={handleChange}
                   placeholder={label}
                   className="p-2 border rounded"
-                  required={key !== 'remarks'}
+                  required={!['remarks', 'ewayBillNo'].includes(key)}
                 />
               </div>
             ))}
-
-            {/* Approval Dropdown */}
-            <div className="flex flex-col">
-              <label className="text-sm font-medium text-gray-700 mb-1">Approval by CMD</label>
-              <select
-                name="approvalByCMD"
-                value={formData.approvalByCMD}
-                onChange={handleChange}
-                className="p-2 border rounded"
-                required
-              >
-                <option value="">Select</option>
-                <option value="Yes">Yes</option>
-                <option value="No">No</option>
-              </select>
-            </div>
 
             {/* Payment Status */}
             <div className="flex flex-col">
