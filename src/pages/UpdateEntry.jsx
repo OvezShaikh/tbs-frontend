@@ -177,7 +177,6 @@ export default function UpdateEntry() {
                   list={key === 'customer' ? 'customer-options' : undefined}
                   required={key === 'customer' || !['remarks', 'ewayBillNo'].includes(key)}
                   className="p-2 border rounded"
-                  required={!['remarks', 'ewayBillNo'].includes(key)}
                 />
               </div>
             ))}
