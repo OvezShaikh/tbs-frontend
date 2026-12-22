@@ -60,6 +60,16 @@ export default function InvoiceManagement(){
       await refresh();
     }catch(e){setError(errorText(e));}finally{setSaving(false);}
   };
+  const createManualDraft=async()=>{
+    const name=window.prompt('Enter the customer name for this manual / warehouse invoice:');
+    if(!name?.trim())return;
+    setSaving(true);setError('');setNotice('');
+    try{
+      const {data}=await api.post('/invoices/manual-drafts',{customer:name.trim(),invoiceDate:today(),billFormat:'warehouse',taxMode:'CGST_SGST',taxRate:18,lineItems:[{description:'Warehouse operation charges',hsnSac:'996511',quantity:1,rate:0,taxableValue:0}]});
+      setDraft(data);setInvoiceNo('');setNotice('Manual invoice draft created. Enter the warehouse quantity, rate and customer details.');
+      await refresh();
+    }catch(e){setError(errorText(e));}finally{setSaving(false);}
+  };
   const saveDraft=async()=>{
     if(!draft)return;setSaving(true);setError('');setNotice('');
     try{
@@ -116,7 +126,7 @@ export default function InvoiceManagement(){
         <label className="text-xs font-semibold text-slate-600">Customer<select value={customer} onChange={e=>setCustomer(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"><option value="">All customers</option>{customers.map(x=><option key={x}>{x}</option>)}</select></label>
         <label className="text-xs font-semibold text-slate-600">From date<input type="date" value={from} onChange={e=>setFrom(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"/></label>
         <label className="text-xs font-semibold text-slate-600">To date<input type="date" value={to} onChange={e=>setTo(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm"/></label>
-        <div className="flex items-end"><button disabled={!selected.length||saving} onClick={createDraft} className="w-full rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-40">{saving?'Creating…':'Create draft ('+selected.length+')'}</button></div>
+        <div className="flex items-end"><button disabled={!selected.length||saving} onClick={createDraft} className="w-full rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-40">{saving?'Creating…':'Create draft ('+selected.length+')'}</button><button disabled={saving} onClick={createManualDraft} className="ml-2 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:w-auto">Manual / warehouse invoice</button></div>
       </div>
       <div className="max-h-80 overflow-auto rounded-lg border border-slate-200"><table className="w-full min-w-[850px] text-left text-sm"><thead className="sticky top-0 bg-slate-100 text-xs uppercase text-slate-500"><tr><th className="p-2"><input type="checkbox" checked={filtered.length>0&&filtered.every(x=>selected.includes(x.id))} onChange={e=>setSelected(e.target.checked?filtered.map(x=>x.id):[])}/></th>{['LR / Date','Customer','Vehicle','Route','Freight','LR charges','Total'].map(x=><th key={x} className="p-2">{x}</th>)}</tr></thead><tbody>{filtered.map(x=><tr key={x.id} className="border-t border-slate-100"><td className="p-2"><input type="checkbox" checked={selected.includes(x.id)} onChange={e=>setSelected(s=>e.target.checked?[...s,x.id]:s.filter(id=>id!==x.id))}/></td><td className="p-2 font-medium">{x.lrNo}<div className="text-xs text-slate-500">{x.date}</div></td><td className="p-2">{x.customer}</td><td className="p-2">{x.vehicleNo}<div className="text-xs text-slate-500">{x.vehicleType}</div></td><td className="p-2">{x.origin} → {x.destination}</td><td className="p-2 text-right">{money(x.freight??x.freightRate)}</td><td className="p-2 text-right">{money(x.lrCharges)}</td><td className="p-2 text-right font-semibold">{money(num(x.freight??x.freightRate)+num(x.lrCharges))}</td></tr>)}{!filtered.length&&<tr><td colSpan="8" className="p-8 text-center text-slate-500">No approved unbilled entries match these filters.</td></tr>}</tbody></table></div>
     </section>
