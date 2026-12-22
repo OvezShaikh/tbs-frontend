@@ -175,7 +175,6 @@ export default function UpdateEntry() {
                   onChange={handleChange}
                   placeholder={label}
                   list={key === 'customer' ? 'customer-options' : undefined}
-                  required={key === 'customer' || !['remarks', 'ewayBillNo'].includes(key)}
                   className="p-2 border rounded"
                 />
               </div>
