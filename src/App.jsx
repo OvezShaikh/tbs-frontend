@@ -19,6 +19,7 @@ import History from './pages/History';
 import ImportExport from './pages/ImportExport';
 import Tracking from './pages/Tracking';
 import Accounts from './pages/Accounts';
+import InvoiceManagement from './pages/InvoiceManagement';
 
 function App() {
   return <BrowserRouter><Routes>
@@ -31,6 +32,7 @@ function App() {
     <Route path="/update/:id" element={<ProtectedRoute><UpdateEntry /></ProtectedRoute>} />
     <Route path="/rate-manager" element={<ProtectedRoute><RateManager /></ProtectedRoute>} />
     <Route path="/billing" element={<ProtectedRoute><BillingRegister /></ProtectedRoute>} />
+    <Route path="/invoices" element={<ProtectedRoute><InvoiceManagement /></ProtectedRoute>} />
     <Route path="/transport-approvals" element={<ProtectedRoute><TransportApprovals /></ProtectedRoute>} />
     <Route path="/transport-setup" element={<ProtectedRoute><TransportSetup /></ProtectedRoute>} />
     <Route path="/pithampur" element={<ProtectedRoute><PithampurRegister /></ProtectedRoute>} />
