@@ -1,7 +1,7 @@
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 
-const LINKS=[["/ledger","Ledger",["admin","billing"]],["/accounts","Accounts",["admin","billing"]],["/tracking","Tracking"],["/import-export","Import/Export"],["/history","History"]];
+const LINKS=[["/invoices","Invoices",["admin","billing"]],["/ledger","Ledger",["admin","billing"]],["/accounts","Accounts",["admin","billing"]],["/tracking","Tracking"],["/import-export","Import/Export"],["/history","History"]];
 
 export default function Navbar() {
   const navigate=useNavigate(), location=useLocation();
