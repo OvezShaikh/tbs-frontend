@@ -37,6 +37,7 @@ export default function UpdateEntry() {
 
   const [authorized, setAuthorized] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [customers, setCustomers] = useState([]);
 
   // Check user role
   useEffect(() => {
@@ -46,6 +47,19 @@ export default function UpdateEntry() {
     }
     setLoading(false);
   }, []);
+
+  // Load active customer masters for consistent customer selection.
+  useEffect(() => {
+    if (!authorized) return;
+    axios.get(`${import.meta.env.VITE_API_URL}/api/setup`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+    .then(res => {
+      const masters = Array.isArray(res.data) ? res.data : [];
+      setCustomers(masters.filter(item => item.category === 'customer' && item.active));
+    })
+    .catch(err => console.error('Customer master fetch error:', err));
+  }, [authorized, token]);
 
   // Fetch entry once authorized and id is available
   useEffect(() => {
@@ -127,6 +141,7 @@ export default function UpdateEntry() {
 
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[
+              ['customer', 'Customer'],
               ['lrNo', 'LR No'],
               ['month', 'Month', 'month'],
               ['date', 'Date', 'date'],
@@ -159,11 +174,19 @@ export default function UpdateEntry() {
                   readOnly={['balance', 'margin', 'marginPercent'].includes(key)}
                   onChange={handleChange}
                   placeholder={label}
+                  list={key === 'customer' ? 'customer-options' : undefined}
+                  required={key === 'customer' || !['remarks', 'ewayBillNo'].includes(key)}
                   className="p-2 border rounded"
                   required={!['remarks', 'ewayBillNo'].includes(key)}
                 />
               </div>
             ))}
+
+            <datalist id="customer-options">
+              {customers.map(customer => (
+                <option key={customer.id} value={customer.name} />
+              ))}
+            </datalist>
 
             {/* Payment Status */}
             <div className="flex flex-col">
