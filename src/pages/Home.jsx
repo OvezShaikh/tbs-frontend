@@ -1,220 +1,143 @@
-import { useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
-import axios from "axios";
-import Navbar from "../components/Navbar";
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import Navbar from '../components/Navbar';
 
+const API = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
+const money = value => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(value) || 0);
+const dateOf = row => {
+  const value = row.date || row.createdAt;
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+const statusOf = row => String(row.approvalStatus || row.approvalByCMD || 'Pending').toLowerCase();
+
+function BarChart({ data }) {
+  const max = Math.max(1, ...data.map(x => x.value));
+  return <div className="flex h-56 items-end gap-3 border-b border-l border-slate-200 px-3 pb-0 pt-5 sm:gap-5">
+    {data.map(item => <div key={item.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
+      <span className="text-xs font-semibold text-slate-600">{item.value}</span>
+      <div className="flex w-full flex-1 items-end justify-center">
+        <div title={item.label + ': ' + item.value} className="w-full max-w-12 rounded-t-md bg-blue-600 transition-all hover:bg-blue-700" style={{ height: Math.max(3, item.value / max * 100) + '%' }} />
+      </div>
+      <span className="mb-2 text-[11px] text-slate-500">{item.label}</span>
+    </div>)}
+  </div>;
+}
+function ProgressRow({ label, value, total, color }) {
+  const pct = total ? Math.round(value / total * 100) : 0;
+  return <div className="mb-4 last:mb-0">
+    <div className="mb-1.5 flex justify-between gap-3 text-sm"><span className="text-slate-600">{label}</span><b className="text-slate-800">{value} <span className="font-normal text-slate-400">({pct}%)</span></b></div>
+    <div className="h-2.5 overflow-hidden rounded-full bg-slate-100"><div className={'h-full rounded-full ' + color} style={{ width: pct + '%' }} /></div>
+  </div>;
+}
 export default function Home() {
   const navigate = useNavigate();
-  const [role, setRole] = useState("");
+  const user = useMemo(() => { try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch { return null; } }, []);
+  const role = String(user?.role || '').toLowerCase();
+  const [entries, setEntries] = useState([]);
+  const [billingCount, setBillingCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    const storedUser = JSON.parse(localStorage.getItem("user"));
-    console.log("User from storage:", storedUser);
-    if (storedUser?.role) setRole(storedUser.role);
-  }, []);
+    let active = true;
+    const headers = { Authorization: 'Bearer ' + localStorage.getItem('token') };
+    const requests = [axios.get(API + '/api/entries', { headers })];
+    if (['admin', 'billing'].includes(role)) requests.push(axios.get(API + '/api/billing', { headers }));
+    Promise.all(requests).then(([entryResponse, billingResponse]) => {
+      if (!active) return;
+      setEntries(Array.isArray(entryResponse.data) ? entryResponse.data : []);
+      setBillingCount(Array.isArray(billingResponse?.data) ? billingResponse.data.length : 0);
+    }).catch(e => { if (active) setError(e.response?.data?.message || 'Dashboard data could not be loaded.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [role]);
 
-  const handleLogout = () => {
-    localStorage.clear();
-    navigate("/");
-  };
+  const stats = useMemo(() => {
+    const pending = entries.filter(x => !['approved', 'rejected', 'yes'].includes(statusOf(x))).length;
+    const approved = entries.filter(x => ['approved', 'yes'].includes(statusOf(x))).length;
+    const rejected = entries.filter(x => statusOf(x) === 'rejected').length;
+    const freight = entries.reduce((sum, x) => sum + (Number(x.freight ?? x.freightRate) || 0) + (Number(x.lrCharges) || 0), 0);
+    const margin = entries.reduce((sum, x) => sum + (Number(x.margin) || ((Number(x.freight ?? x.freightRate) || 0) + (Number(x.lrCharges) || 0) - (Number(x.lorryHire) || 0))), 0);
+    return { total: entries.length, pending, approved, rejected, freight, margin };
+  }, [entries]);
 
-  const isCreateAllowed = role === "admin" || role === "transport";
-  const isViewAllowed = role === "admin" || role === "billing" || role === "transport";
-  const isRateManagerAllowed = role === "admin" || role === "transport";
+  const monthly = useMemo(() => {
+    const now = new Date();
+    const months = Array.from({ length: 6 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - 5 + i, 1));
+    return months.map(month => {
+      const count = entries.filter(row => { const d = dateOf(row); return d && d.getFullYear() === month.getFullYear() && d.getMonth() === month.getMonth(); }).length;
+      return { label: month.toLocaleDateString('en-IN', { month: 'short' }), value: count };
+    });
+  }, [entries]);
 
-  return (
-    <div className="min-h-screen bg-gray-100">
-      <Navbar />
+  const recent = useMemo(() => [...entries].sort((a, b) => (dateOf(b)?.getTime() || 0) - (dateOf(a)?.getTime() || 0)).slice(0, 6), [entries]);
+  const transport = ['admin', 'transport'].includes(role);
+  const bill = ['admin', 'billing'].includes(role);
+  const canView = ['admin', 'transport', 'billing'].includes(role);
+  const workspaces = [
+    ...(transport ? [
+      ['Transport team', 'Create transport entries', 'Excel-style LR sheet with formulas, paste and bulk save.', 'Open spreadsheet', '/create'],
+      ['Transport team', 'CMD approval queue', 'Record CMD decisions; billing stays locked until approval.', 'Open approvals', '/transport-approvals'],
+      ['Transport setup', 'Rate manager', 'Maintain vehicle and route freight rates.', 'Manage rates', '/rate-manager']
+    ] : []),
+    ...(bill ? [['Billing team', 'Billing register', 'Complete freight, charges, bill and payment details for approved entries.', 'Open billing', '/billing']] : []),
+    ...(canView ? [['Shared workspace', 'Transport register', 'Review and search transport history.', 'View register', '/view']] : []),
+    ...(role === 'admin' ? [['Administration', 'Transport setup', 'Manage destinations, plants, customers, vehicle types, brokers and formula rules.', 'Open transport setup', '/transport-setup'], ['Reports', 'Reports & summary', 'Customer contribution, destination activity and monthly billing.', 'Open reports', '/reports'], ['Operations', 'Warehouse & in-plant expenses', 'Track project and monthly warehouse costs.', 'Open expenses', '/warehouse-expenses'], ['Special workflow', 'Pithampur billing', 'Separate Pithampur register with the workbook 4% Unostar margin.', 'Open Pithampur', '/pithampur'], ['Administration', 'Vehicle bulk upload', 'Import and maintain vehicle master data.', 'Open vehicle upload', '/bulk-upload']] : [['Reports', 'Reports & summary', 'Customer contribution, destination activity and monthly billing.', 'Open reports', '/reports'], ['Special workflow', 'Pithampur billing', 'Separate Pithampur register with the workbook 4% Unostar margin.', 'Open Pithampur', '/pithampur'], ['Operations', 'Warehouse & in-plant expenses', 'Track project and monthly warehouse costs.', 'Open expenses', '/warehouse-expenses']])
+  ];
+  const cards = [
+    ['Total transport entries', stats.total, 'All recorded LR entries', 'text-slate-900'],
+    ['Pending CMD approval', stats.pending, 'Awaiting Transport decision', 'text-amber-600'],
+    ['CMD approved', stats.approved, 'Ready for Billing workflow', 'text-emerald-600'],
+    ['Freight + LR charges', money(stats.freight), 'Recorded billing value', 'text-blue-700']
+  ];
 
-      <main className="max-w-6xl mx-auto mt-12 px-4">
-        <h2 className="text-2xl font-bold text-center mb-6 text-blue-800">
-          Welcome to Transport & Billing Dashboard 🚛
-        </h2>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* Create Entry Card */}
-          <div className="p-6 bg-white rounded-lg shadow-sm border border-gray-200 text-center hover:shadow-md transition-shadow">
-            <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
-            </div>
-            <h2 className="text-xl font-semibold mb-2 text-gray-800">Create Entry</h2>
-            <p className="text-sm text-gray-600 mb-4">
-              Add a new transport log for tracking and billing.
-            </p>
-            <button
-              onClick={() => {
-                if (isCreateAllowed) navigate("/create");
-              }}
-              disabled={!isCreateAllowed}
-              className={`w-full px-4 py-2 rounded-lg font-medium transition-colors ${isCreateAllowed
-                ? "bg-blue-600 hover:bg-blue-700 text-white"
-                : "bg-gray-200 text-gray-500 cursor-not-allowed"
-                }`}
-              title={
-                isCreateAllowed
-                  ? "Click to create a new entry"
-                  : "Access restricted to Admin or Transport role"
-              }
-            >
-              Go to Create Entry
-            </button>
-          </div>
-
-          {/* View Entries Card */}
-          <div className="p-6 bg-white rounded-lg shadow-sm border border-gray-200 text-center hover:shadow-md transition-shadow">
-            <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-              </svg>
-            </div>
-            <h2 className="text-xl font-semibold mb-2 text-gray-800">View Entries</h2>
-            <p className="text-sm text-gray-600 mb-4">
-              Check the logs with user audit trail.
-            </p>
-            <button
-              onClick={() => {
-                if (isViewAllowed) navigate("/view");
-              }}
-              disabled={!isViewAllowed}
-              className={`w-full px-4 py-2 rounded-lg font-medium transition-colors ${isViewAllowed
-                ? "bg-blue-600 hover:bg-blue-700 text-white"
-                : "bg-gray-200 text-gray-500 cursor-not-allowed"
-                }`}
-              title={
-                isViewAllowed
-                  ? "Click to view entries"
-                  : "Access restricted to Admin, Transport, or Billing"
-              }
-            >
-              Go to View Entries
-            </button>
-          </div>
-
-          {/* Rate Manager Card */}
-          <div className="p-6 bg-white rounded-lg shadow-sm border border-gray-200 text-center hover:shadow-md transition-shadow">
-            <div className="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-currency-rupee" viewBox="0 0 16 16">
-                <path d="M4 3.06h2.726c1.22 0 2.12.575 2.325 1.724H4v1.051h5.051C8.855 7.001 8 7.558 6.788 7.558H4v1.317L8.437 14h2.11L6.095 8.884h.855c2.316-.018 3.465-1.476 3.688-3.049H12V4.784h-1.345c-.08-.778-.357-1.335-.793-1.732H12V2H4z" />
-              </svg>
-            </div>
-            <h2 className="text-xl font-semibold mb-2 text-gray-800">Rate Manager</h2>
-            <p className="text-sm text-gray-600 mb-4">
-              Manage transportation rates for vehicles and routes.
-            </p>
-            <button
-              onClick={() => {
-                if (isRateManagerAllowed) navigate("/rate-manager");
-              }}
-              disabled={!isRateManagerAllowed}
-              className={`w-full px-4 py-2 rounded-lg font-medium transition-colors ${isRateManagerAllowed
-                ? "bg-blue-600 hover:bg-blue-700 text-white"
-                : "bg-gray-200 text-gray-500 cursor-not-allowed"
-                }`}
-              title={
-                isRateManagerAllowed
-                  ? "Click to manage rates"
-                  : "Access restricted to Admin or Transport role"
-              }
-            >
-              Go to Rate Manager
-            </button>
-          </div>
-
-          {/* Bulk Upload Card */}
-          <div className="p-6 bg-white rounded-lg shadow-sm border border-gray-200 text-center hover:shadow-md transition-shadow">
-            <div className="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-              </svg>
-            </div>
-            <h2 className="text-xl font-semibold mb-2 text-gray-800">Bulk Upload Vehicles</h2>
-            <p className="text-sm text-gray-600 mb-4">
-              Upload vehicle data in bulk using Excel file.
-            </p>
-            <button
-              onClick={() => {
-                if (role === "admin") navigate("/bulk-upload");
-              }}
-              disabled={role !== "admin"}
-              className={`w-full px-4 py-2 rounded-lg font-medium transition-colors ${role === "admin"
-                ? "bg-blue-600 hover:bg-blue-700 text-white"
-                : "bg-gray-200 text-gray-500 cursor-not-allowed"
-                }`}
-              title={
-                role === "admin"
-                  ? "Click to upload vehicles in bulk"
-                  : "Access restricted to Admin only"
-              }
-            >
-              Go to Bulk Upload
-            </button>
-          </div>
-
-          {/* Additional cards can be added here for future features */}
-          <div className="p-6 bg-gray-50 rounded-lg border-2 border-dashed border-gray-300 text-center">
-            <div className="w-12 h-12 bg-gray-200 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-              </svg>
-            </div>
-            <h2 className="text-xl font-semibold mb-2 text-gray-500">More Features</h2>
-            <p className="text-sm text-gray-400 mb-4">
-              Additional features coming soon...
-            </p>
-            <button
-              disabled
-              className="w-full px-4 py-2 rounded-lg bg-gray-100 text-gray-400 font-medium cursor-not-allowed"
-            >
-              Coming Soon
-            </button>
-          </div>
+  return <div className="min-h-screen bg-slate-50"><Navbar />
+    <main className="mx-auto max-w-[1500px] px-4 py-7 md:px-7">
+      <header className="mb-7 flex flex-wrap items-end justify-between gap-3">
+        <div><p className="text-xs font-bold uppercase tracking-widest text-blue-700">Unostar · Operations overview</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Transport & Billing Dashboard</h1>
+          <p className="mt-1 text-sm text-slate-500">Welcome{user?.username ? ', ' + user.username : ''}. Live overview of transport and billing activity.</p>
         </div>
+        <span className="rounded-full bg-blue-100 px-3 py-1.5 text-xs font-bold uppercase text-blue-800">{role || 'user'} workspace</span>
+      </header>
 
-        {/* Quick Stats Section */}
-        <div className="mt-12 p-6 bg-white rounded-lg shadow-sm border border-gray-200">
-          <h3 className="text-lg font-semibold text-gray-800 mb-4">Quick Access</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-            <div className="flex items-center p-3 bg-blue-50 rounded-lg">
-              <svg className="w-5 h-5 text-blue-600 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-              </svg>
-              <span className="text-gray-700">Logged in as: <strong className="capitalize">{role || "Unknown"}</strong></span>
-            </div>
-            <div className="flex items-center p-3 bg-green-50 rounded-lg">
-              <svg className="w-5 h-5 text-green-600 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span className="text-gray-700">Access Level: {getAccessLevel(role)}</span>
-            </div>
-            <button
-              onClick={handleLogout}
-              className="flex items-center justify-center p-3 bg-red-50 text-red-700 rounded-lg hover:bg-red-100 transition-colors"
-            >
-              <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-              </svg>
-              Logout
-            </button>
-          </div>
-        </div>
-      </main>
-    </div>
-  );
-}
+      {error && <div role="alert" className="mb-5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{error}</div>}
 
-// Helper function to determine access level
-function getAccessLevel(role) {
-  switch (role) {
-    case "admin":
-      return "Full Access";
-    case "transport":
-      return "Transport Management";
-    case "billing":
-      return "Billing & View Only";
-    default:
-      return "Limited Access";
-  }
+      <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {cards.map(([label, value, note, color]) => <article key={label} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p className="text-sm font-medium text-slate-500">{label}</p><p className={'mt-2 text-3xl font-bold ' + color}>{loading ? '—' : value}</p><p className="mt-1 text-xs text-slate-400">{note}</p>
+        </article>)}
+      </section>
+
+      <section className="mb-6 grid gap-5 xl:grid-cols-5">
+        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-3">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold text-slate-900">Monthly transport entries</h2><p className="text-xs text-slate-500">Number of LR entries by transport date · last six months</p></div><span className="rounded-md bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700">6-month trend</span></div>
+          {loading ? <div className="flex h-56 items-center justify-center text-sm text-slate-400">Loading chart…</div> : <BarChart data={monthly} />}
+        </article>
+        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-2">
+          <h2 className="font-bold text-slate-900">CMD approval breakdown</h2><p className="mb-6 text-xs text-slate-500">Current status across all transport entries</p>
+          {loading ? <div className="h-40 animate-pulse rounded bg-slate-100" /> : <div className="pt-2"><ProgressRow label="Approved" value={stats.approved} total={stats.total} color="bg-emerald-500" /><ProgressRow label="Pending" value={stats.pending} total={stats.total} color="bg-amber-400" /><ProgressRow label="Rejected" value={stats.rejected} total={stats.total} color="bg-rose-500" /></div>}
+          <div className="mt-6 border-t border-slate-100 pt-4"><p className="text-xs text-slate-500">Estimated margin from recorded entries</p><p className="mt-1 text-2xl font-bold text-slate-900">{loading ? '—' : money(stats.margin)}</p></div>
+        </article>
+      </section>
+
+      <section className="mb-7 grid gap-5 xl:grid-cols-5">
+        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-3">
+          <div className="mb-4 flex items-center justify-between"><div><h2 className="font-bold text-slate-900">Recent transport entries</h2><p className="text-xs text-slate-500">Latest six records from the transport register</p></div><button onClick={() => navigate('/view')} className="text-sm font-semibold text-blue-700 hover:underline">View all</button></div>
+          {loading ? <p className="py-8 text-center text-sm text-slate-400">Loading entries…</p> : recent.length === 0 ? <p className="py-8 text-center text-sm text-slate-400">No transport entries recorded yet.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead><tr className="border-b text-xs text-slate-400"><th className="pb-2 font-medium">LR No.</th><th className="pb-2 font-medium">Vehicle</th><th className="pb-2 font-medium">Date</th><th className="pb-2 font-medium">CMD status</th></tr></thead><tbody>{recent.map((row, i) => { const s = statusOf(row); const label = s === 'yes' ? 'Approved' : s.charAt(0).toUpperCase() + s.slice(1); return <tr key={row.id || row.lrNo || i} className="border-b last:border-0"><td className="py-3 font-semibold text-slate-800">{row.lrNo || '—'}</td><td className="py-3 text-slate-600">{row.vehicleNo || '—'}</td><td className="py-3 text-slate-600">{dateOf(row)?.toLocaleDateString('en-IN') || '—'}</td><td className="py-3"><span className={'rounded-full px-2 py-1 text-xs font-semibold ' + (['approved', 'yes'].includes(s) ? 'bg-emerald-50 text-emerald-700' : s === 'rejected' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700')}>{label}</span></td></tr>; })}</tbody></table></div>}
+        </article>
+        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-2">
+          <h2 className="font-bold text-slate-900">Billing snapshot</h2><p className="text-xs text-slate-500">Values calculated from transport entries</p>
+          <div className="mt-5 space-y-4"><div><p className="text-xs text-slate-500">Freight + LR charges</p><p className="mt-1 text-2xl font-bold text-blue-700">{loading ? '—' : money(stats.freight)}</p></div><div className="border-t pt-4"><p className="text-xs text-slate-500">Estimated margin</p><p className="mt-1 text-2xl font-bold text-emerald-700">{loading ? '—' : money(stats.margin)}</p></div><div className="border-t pt-4"><p className="text-xs text-slate-500">Billing records</p><p className="mt-1 text-2xl font-bold text-slate-900">{loading ? '—' : (bill ? billingCount : '—')}</p></div></div>
+        </article>
+      </section>
+
+      <div className="mb-3 flex items-center justify-between"><div><h2 className="text-lg font-bold text-slate-900">Team workspaces</h2><p className="text-xs text-slate-500">Quick access based on your assigned role</p></div></div>
+      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{workspaces.map(([team, title, desc, label, path]) => <article key={path} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-blue-700">{team}</p><h3 className="mt-2 text-lg font-semibold text-slate-900">{title}</h3><p className="mt-1 text-sm text-slate-500">{desc}</p><button className="mt-4 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800" onClick={() => navigate(path)}>{label}</button></article>)}</section>
+      <div className="mt-7 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600"><b className="text-slate-800">Workflow:</b> Transport creates LR entries → Transport records CMD approval → Billing completes billing and payment details.</div>
+    </main>
+  </div>;
 }
